@@ -27,7 +27,9 @@ sudo apt install -y \
 
 ### 3. Download the latest release or clone the repository
 ```bash
-wget "https://github.com/intu2513/wa-web/archive/refs/tags/latest.tar.gz"
+wget "https://github.com/intu2513/wa-web/archive/refs/tags/v1.0.0.tar.gz"
+tar -xvf wa-web-1.0.0.tar.gz
+cd wa-web-1.0.0
 ```
 
 ### 4. Install dependencies
