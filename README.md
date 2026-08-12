@@ -1,4 +1,5 @@
-# WA Notifier — Multi-Session Web Dashboard
+# WA Web — Multi-Session WhatsApp Web Dashboard
+Web GUI for WhatsApp web service using whatsapp-web.js with multi sessions.
 Tested on ubuntu 22 and 24.
 
 ## Deployment
