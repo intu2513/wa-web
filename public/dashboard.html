@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>WA Notifier — Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    margin: 0; min-height: 100vh; background: #0f172a; color: #f1f5f9;
+    padding: 2rem 1rem;
+  }
+  .page { max-width: 720px; margin: 0 auto; }
+  header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; gap: 0.6rem;
+  }
+  .header-actions { display: flex; align-items: center; gap: 0.6rem; }
+  h1 { font-size: 1.2rem; margin: 0; }
+  .logs-link {
+    color: #94a3b8; text-decoration: none; font-size: 0.8rem; border: 1px solid #475569;
+    padding: 0.35rem 0.7rem; border-radius: 6px;
+  }
+  .logs-link:hover { border-color: #64748b; color: #f1f5f9; }
+  form.logout button {
+    background: transparent; border: 1px solid #475569; color: #94a3b8;
+    padding: 0.35rem 0.7rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
+  }
+  form.logout button:hover { border-color: #ef4444; color: #ef4444; }
+
+  .sessions-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .sessions-head h2 { font-size: 0.95rem; margin: 0; color: #cbd5e1; }
+  .add-btn {
+    padding: 0.45rem 0.9rem; border-radius: 8px; border: none; background: #22c55e;
+    color: #052e16; font-weight: 600; cursor: pointer; font-size: 0.85rem;
+  }
+  .add-btn:hover { background: #16a34a; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+  .card {
+    background: #1e293b; border-radius: 12px; padding: 1.5rem;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.3); text-align: center;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; gap: 0.5rem; }
+  .session-name {
+    font-weight: 600; font-size: 0.95rem; text-align: left; background: none; border: none; color: #f1f5f9;
+    padding: 0.15rem 0.3rem; border-radius: 6px; width: 100%; cursor: text;
+  }
+  .session-name:focus { outline: 1px solid #475569; background: #0f172a; }
+  .session-id { font-size: 0.7rem; color: #64748b; text-align: left; margin: -0.5rem 0 0.75rem 0.3rem; }
+  .remove-btn {
+    background: transparent; border: none; color: #64748b; cursor: pointer; font-size: 1rem; line-height: 1;
+    padding: 0.2rem 0.4rem; border-radius: 6px; flex-shrink: 0;
+  }
+  .remove-btn:hover { color: #ef4444; background: #450a0a; }
+
+  .badge {
+    display: inline-block; padding: 0.3rem 0.8rem; border-radius: 999px;
+    font-size: 0.75rem; font-weight: 600; margin-bottom: 1.25rem;
+  }
+  .badge.qr { background: #422006; color: #fbbf24; }
+  .badge.authenticated { background: #422006; color: #fbbf24; }
+  .badge.ready { background: #052e16; color: #4ade80; }
+  .badge.disconnected, .badge.auth_failure { background: #450a0a; color: #fca5a5; }
+  .badge.initializing { background: #0f172a; border: 1px solid #334155; color: #94a3b8; }
+
+  #qr-wrap img, .spinner {
+    width: 200px; height: 200px; border-radius: 8px;
+  }
+  .card img { background: #fff; padding: 10px; }
+  .hint { color: #94a3b8; font-size: 0.78rem; margin-top: 0.6rem; }
+  .spinner { display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 0.85rem; margin: 0 auto; }
+
+  .account { text-align: left; background: #0f172a; border-radius: 8px; padding: 0.9rem; margin-top: 0.25rem; }
+  .account dt { color: #64748b; font-size: 0.7rem; text-transform: uppercase; margin-top: 0.5rem; }
+  .account dd { margin: 0.1rem 0 0; font-size: 0.9rem; }
+
+  .danger-btn {
+    margin-top: 1rem; width: 100%; padding: 0.55rem; border-radius: 8px; border: 1px solid #7f1d1d;
+    background: transparent; color: #fca5a5; cursor: pointer; font-size: 0.82rem;
+  }
+  .danger-btn:hover { background: #450a0a; }
+
+  .empty { text-align: center; color: #64748b; padding: 2rem; }
+
+  .add-btn:disabled, .add-btn[disabled] { opacity: 0.6; cursor: not-allowed; }
+
+  .card { position: relative; }
+  .working-badge {
+    font-size: 0.72rem; color: #fbbf24; margin-bottom: 0.6rem; text-align: center;
+    display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+  }
+  .spin { display: inline-block; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .card.busy .card-body { opacity: 0.4; pointer-events: none; }
+  button:disabled, input:disabled { cursor: not-allowed; }
+
+  .key-section { text-align: left; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid #334155; }
+  .key-label { font-size: 0.7rem; letter-spacing: 0.03em; color: #64748b; margin-bottom: 0.4rem; }
+  .key-row { display: flex; gap: 0.4rem; }
+  .key-row input {
+    flex: 1; min-width: 0; padding: 0.5rem 0.6rem; border-radius: 8px; border: 1px solid #334155;
+    background: #0f172a; color: #f1f5f9; font-family: ui-monospace, monospace; font-size: 0.8rem;
+  }
+  .icon-btn {
+    padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid #334155; background: #0f172a;
+    color: #cbd5e1; cursor: pointer; font-size: 0.8rem;
+  }
+  .icon-btn:hover { border-color: #64748b; }
+  .btn-row { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
+  .btn-primary, .btn-secondary {
+    flex: 1; padding: 0.45rem; border-radius: 8px; border: none; cursor: pointer; font-size: 0.78rem; font-weight: 600;
+  }
+  .btn-primary { background: #22c55e; color: #052e16; }
+  .btn-primary:hover { background: #16a34a; }
+  .btn-secondary { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+  .btn-secondary:hover { border-color: #f59e0b; color: #f59e0b; }
+  .key-status { font-size: 0.75rem; margin-top: 0.4rem; min-height: 1.1em; }
+  .key-status.ok { color: #4ade80; }
+  .key-status.err { color: #fca5a5; }
+  code { color: white; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>WA Notifier</h1>
+      <div class="header-actions">
+        <a class="logs-link" href="/logs">📋 Logs</a>
+        <form class="logout" method="POST" action="/logout"><button type="submit">Sign out</button></form>
+      </div>
+    </header>
+
+    <div class="sessions-head">
+      <h2>WhatsApp sessions</h2>
+      <button class="add-btn" id="add-session">+ Add session</button>
+    </div>
+
+    <div id="grid" class="grid">
+      <div class="empty">Loading sessions…</div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const grid = document.getElementById('grid');
+
+    const LABELS = {
+      initializing: 'Connecting…',
+      qr: 'Scan QR to connect',
+      authenticated: 'Authenticating…',
+      ready: 'Connected',
+      disconnected: 'Disconnected',
+      auth_failure: 'Authentication failed',
+    };
+
+    socket.on('connect_error', () => {
+      window.location.href = '/login';
+    });
+
+    socket.on('sessions', (sessionList) => {
+      renderSessions(sessionList);
+    });
+
+    function renderSessions(sessionList) {
+      if (!sessionList.length) {
+        grid.innerHTML = '<div class="empty">No sessions yet. Click "+ Add session" to connect a WhatsApp number.</div>';
+        return;
+      }
+      grid.innerHTML = sessionList.map(sessionCardHtml).join('');
+
+      sessionList.forEach((s) => {
+        const nameEl = document.getElementById('name-' + s.id);
+        nameEl.addEventListener('blur', () => renameSession(s.id, nameEl.value));
+        nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameEl.blur(); });
+
+        document.getElementById('remove-' + s.id).addEventListener('click', (e) => removeSession(s.id, s.name, e.currentTarget));
+
+        const unlinkBtn = document.getElementById('unlink-' + s.id);
+        if (unlinkBtn) unlinkBtn.addEventListener('click', (e) => unlinkSession(s.id, e.currentTarget));
+
+        attachKeyHandlers(s);
+      });
+    }
+
+    function sessionCardHtml(s) {
+      const busy = !!s.busy;
+      const dis = busy ? 'disabled' : '';
+      const badge = `<div class="badge ${s.status}">${escapeHtml(LABELS[s.status] || s.status)}</div>`;
+
+      let body;
+      if (s.status === 'qr' && s.qrDataUrl) {
+        body = `
+          <div id="qr-wrap">
+            <img src="${s.qrDataUrl}" alt="WhatsApp QR code">
+            <div class="hint">Open WhatsApp → Linked Devices → Link a Device, then scan this code.</div>
+          </div>`;
+      } else if (s.status === 'ready' && s.account) {
+        body = `
+          <dl class="account">
+            <dt>Name</dt><dd>${escapeHtml(s.account.pushname || '—')}</dd>
+            <dt>Number</dt><dd>${escapeHtml((s.account.wid || '').split('@')[0])}</dd>
+            <dt>Platform</dt><dd>${escapeHtml(s.account.platform || '—')}</dd>
+          </dl>
+          <button class="danger-btn" id="unlink-${s.id}" ${dis}>Unlink this WhatsApp session</button>`;
+      } else {
+        body = `<div class="spinner">${escapeHtml(LABELS[s.status] || s.status)}</div>`;
+      }
+
+      return `
+        <div class="card ${busy ? 'busy' : ''}">
+          ${busy ? '<div class="working-badge"><span class="spin">⏳</span> Working…</div>' : ''}
+          <div class="card-body">
+            <div class="card-head">
+              <input class="session-name" id="name-${s.id}" value="${escapeAttr(s.name)}" ${dis}>
+              <button class="remove-btn" id="remove-${s.id}" title="Delete session" ${dis}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
+                  <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                  <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                </svg>  
+              </button>
+            </div>
+            <div class="session-id">id: ${escapeHtml(s.id)}</div>
+            ${badge}
+            ${body}
+
+            <div class="key-section">
+              <div class="key-label">API KEY — used in <code>x-api-key</code> headers for this session's</div>
+              <div class="key-row">
+                <input type="password" class="key-input" id="apikey-${s.id}" value="${escapeAttr(s.apiKey)}" autocomplete="off" spellcheck="false" ${dis}>
+                <button class="icon-btn" id="toggle-key-${s.id}" type="button" title="Show/hide" ${dis}>👁</button>
+                <button class="icon-btn" id="copy-key-${s.id}" type="button" title="Copy" ${dis}>⧉</button>
+              </div>
+              <div class="btn-row">
+                <button class="btn-primary" id="save-key-${s.id}" type="button" ${dis}>Save</button>
+                <button class="btn-secondary" id="regen-key-${s.id}" type="button" ${dis}>Regenerate</button>
+              </div>
+              <div class="key-status" id="keystatus-${s.id}"></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function renameSession(id, name) {
+      name = name.trim();
+      if (!name) return;
+      try {
+        await fetch(`/api/sessions/${id}/rename`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        });
+      } catch (err) { /* the next 'sessions' broadcast will re-sync the UI anyway */ }
+    }
+
+    async function unlinkSession(id, btnEl) {
+      if (!confirm('This will log this WhatsApp account out and require a new QR scan. Continue?')) return;
+      // instant feedback, even before the server's own "busy" broadcast arrives
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Unlinking…'; }
+      try {
+        const res = await fetch(`/api/sessions/${id}/logout`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (!data.success) {
+          alert(data.messages || 'Failed to unlink session.');
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Unlink this WhatsApp session'; }
+        }
+        // on success the next 'sessions' broadcast re-renders this card anyway
+      } catch (err) {
+        alert('Failed to unlink session.');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Unlink this WhatsApp session'; }
+      }
+    }
+
+    async function removeSession(id, name, btnEl) {
+      if (!confirm(`Remove session "${name}"? This deletes its login and API key and cannot be undone.`)) return;
+      // instant feedback, even before the server's own "busy" broadcast arrives
+      if (btnEl) btnEl.disabled = true;
+      try {
+        const res = await fetch(`/api/sessions/${id}`, { method: 'DELETE' });
+        const data = await res.json().catch(() => ({}));
+        if (!data.success) {
+          alert(data.messages || 'Failed to remove session.');
+          if (btnEl) btnEl.disabled = false;
+        }
+        // on success the card disappears once the session is actually gone (next broadcast)
+      } catch (err) {
+        alert('Failed to remove session.');
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    document.getElementById('add-session').addEventListener('click', async (e) => {
+      const name = prompt('Name this session (e.g. "Support", "Sales"):', '');
+      if (name === null) return;
+
+      const btn = e.currentTarget;
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Adding…';
+      try {
+        const res = await fetch('/api/sessions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name.trim() || 'New session' }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.success) {
+          const getSessions = await fetch('/api/sessions', {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          console.log(getSessions);
+          const sessions = await getSessions.json().catch(() => ({}));
+          console.log(sessions);
+          if (sessions.success) renderSessions(sessions.sessions);
+        } else {
+          alert(data.messages || 'Could not create session.');
+        }
+      } catch (err) {
+        alert('Could not create session.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    });
+
+    function attachKeyHandlers(s) {
+      const input = document.getElementById('apikey-' + s.id);
+      const toggleBtn = document.getElementById('toggle-key-' + s.id);
+      const copyBtn = document.getElementById('copy-key-' + s.id);
+      const saveBtn = document.getElementById('save-key-' + s.id);
+      const regenBtn = document.getElementById('regen-key-' + s.id);
+      const statusEl = document.getElementById('keystatus-' + s.id);
+
+      function setStatus(msg, ok) {
+        statusEl.textContent = msg;
+        statusEl.className = 'key-status ' + (ok ? 'ok' : 'err');
+        if (msg) setTimeout(() => { statusEl.textContent = ''; }, 4000);
+      }
+
+      toggleBtn.addEventListener('click', () => {
+        input.type = input.type === 'password' ? 'text' : 'password';
+        toggleBtn.textContent = input.type === 'password' ? '👁' : '🙈';
+      });
+
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(input.value);
+          setStatus('Copied.', true);
+        } catch (err) {
+          setStatus('Could not copy.', false);
+        }
+      });
+
+      saveBtn.addEventListener('click', async () => {
+        const newKey = input.value.trim();
+        if (newKey.length < 8) {
+          setStatus('Must be at least 8 characters.', false);
+          return;
+        }
+        try {
+          const res = await fetch(`/api/sessions/${s.id}/api-key`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiKey: newKey }),
+          });
+          const data = await res.json();
+          if (data.success) {
+            input.value = data.apiKey;
+            setStatus('Saved. Update any apps using the old key.', true);
+          } else {
+            setStatus(data.messages || 'Failed to save.', false);
+          }
+        } catch (err) {
+          setStatus('Failed to save.', false);
+        }
+      });
+
+      regenBtn.addEventListener('click', async () => {
+        if (!confirm('Generate a new API key for this session? The old key stops working immediately.')) return;
+        try {
+          const res = await fetch(`/api/sessions/${s.id}/api-key/regenerate`, { method: 'POST' });
+          const data = await res.json();
+          if (data.success) {
+            input.value = data.apiKey;
+            input.type = 'text';
+            toggleBtn.textContent = '🙈';
+            setStatus('New key generated.', true);
+          } else {
+            setStatus('Failed to regenerate.', false);
+          }
+        } catch (err) {
+          setStatus('Failed to regenerate.', false);
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/`/g, '&#96;');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>WA Notifier — Logs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    margin: 0; height: 100vh; background: #0f172a; color: #f1f5f9;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1rem 1.5rem; border-bottom: 1px solid #334155; flex-shrink: 0; gap: 1rem; flex-wrap: wrap;
+  }
+  .header-left { display: flex; align-items: center; gap: 1rem; }
+  h1 { font-size: 1.1rem; margin: 0; }
+  .back-link {
+    color: #94a3b8; text-decoration: none; font-size: 0.85rem; border: 1px solid #475569;
+    padding: 0.35rem 0.7rem; border-radius: 6px;
+  }
+  .back-link:hover { border-color: #64748b; color: #f1f5f9; }
+
+  .toolbar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  select, input[type="text"] {
+    background: #1e293b; border: 1px solid #334155; color: #f1f5f9;
+    padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.82rem;
+  }
+  input[type="text"] { width: 200px; }
+  .toolbar button, .toolbar a.btn {
+    padding: 0.4rem 0.75rem; border-radius: 6px; border: 1px solid #475569; background: #1e293b;
+    color: #cbd5e1; cursor: pointer; font-size: 0.82rem; text-decoration: none; display: inline-block;
+  }
+  .toolbar button:hover, .toolbar a.btn:hover { border-color: #64748b; color: #f1f5f9; }
+  .toolbar button.active { border-color: #22c55e; color: #4ade80; }
+  form.logout button {
+    background: transparent; border: 1px solid #475569; color: #94a3b8;
+    padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.82rem;
+  }
+  form.logout button:hover { border-color: #ef4444; color: #ef4444; }
+
+  .status-bar {
+    padding: 0.4rem 1.5rem; font-size: 0.75rem; color: #64748b; border-bottom: 1px solid #1e293b;
+    display: flex; justify-content: space-between; flex-shrink: 0;
+  }
+  .status-bar .dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; margin-right: 0.4rem;
+  }
+  .status-bar.disconnected .dot { background: #ef4444; }
+
+  #log-view {
+    flex: 1; overflow-y: auto; padding: 0.75rem 1.5rem; font-family: ui-monospace, 'SF Mono', Consolas, monospace;
+    font-size: 0.8rem; line-height: 1.5;
+  }
+  .line { white-space: pre-wrap; word-break: break-word; padding: 0.05rem 0; border-bottom: 1px solid rgba(148,163,184,0.05); }
+  .line.info { color: #cbd5e1; }
+  .line.warn { color: #fbbf24; }
+  .line.error, .line.critical { color: #f87171; }
+  .line.debug { color: #64748b; }
+  .line.hidden { display: none; }
+  .empty-hint { color: #64748b; text-align: center; padding: 3rem; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <a class="back-link" href="/dashboard">← Dashboard</a>
+      <h1>Logs</h1>
+    </div>
+    <div class="toolbar">
+      <select id="level-filter">
+        <option value="">All levels</option>
+        <option value="info">Info</option>
+        <option value="warn">Warn</option>
+        <option value="error">Error</option>
+        <option value="debug">Debug</option>
+      </select>
+      <input type="text" id="text-filter" placeholder="Filter text… (e.g. session id)">
+      <button id="autoscroll-btn" class="active">Auto-scroll</button>
+      <button id="clear-btn">Clear view</button>
+      <a class="btn" id="download-link" href="/api/logs/download">Download</a>
+    </div>
+    <form class="logout" method="POST" action="/logout"><button type="submit">Sign out</button></form>
+  </header>
+
+  <div class="status-bar" id="status-bar"><span><span class="dot"></span><span id="status-text">Connecting…</span></span><span id="line-count"></span></div>
+
+  <div id="log-view"><div class="empty-hint">Loading log…</div></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const logView = document.getElementById('log-view');
+    const statusBar = document.getElementById('status-bar');
+    const statusText = document.getElementById('status-text');
+    const lineCountEl = document.getElementById('line-count');
+    const levelFilter = document.getElementById('level-filter');
+    const textFilter = document.getElementById('text-filter');
+    const autoscrollBtn = document.getElementById('autoscroll-btn');
+    const clearBtn = document.getElementById('clear-btn');
+
+    let autoscroll = true;
+    let totalLines = 0;
+    const MAX_LINES_KEPT = 3000; // cap DOM growth on long-running sessions
+
+    const LINE_RE = /^\[(.*?)\]\s+(\w+):\s?(.*)$/;
+
+    function appendLines(lines) {
+      if (!lines.length) return;
+      const frag = document.createDocumentFragment();
+      for (const raw of lines) {
+        const div = document.createElement('div');
+        const match = raw.match(LINE_RE);
+        const level = match ? match[2].toLowerCase() : '';
+        div.className = 'line' + (level ? ' ' + level : '');
+        div.textContent = raw;
+        div.dataset.level = level;
+        div.dataset.text = raw.toLowerCase();
+        applyFiltersTo(div);
+        frag.appendChild(div);
+      }
+      logView.appendChild(frag);
+      totalLines += lines.length;
+
+      // trim from the top if we've grown too large, so the tab doesn't slowly eat memory
+      while (logView.children.length > MAX_LINES_KEPT) {
+        logView.removeChild(logView.firstChild);
+      }
+
+      lineCountEl.textContent = totalLines.toLocaleString() + ' lines';
+      if (autoscroll) logView.scrollTop = logView.scrollHeight;
+    }
+
+    function applyFiltersTo(div) {
+      const levelWanted = levelFilter.value;
+      const textWanted = textFilter.value.trim().toLowerCase();
+      const matchesLevel = !levelWanted || div.dataset.level === levelWanted;
+      const matchesText = !textWanted || div.dataset.text.includes(textWanted);
+      div.classList.toggle('hidden', !(matchesLevel && matchesText));
+    }
+
+    function reapplyFilters() {
+      for (const div of logView.children) applyFiltersTo(div);
+    }
+
+    levelFilter.addEventListener('change', reapplyFilters);
+    let filterDebounce;
+    textFilter.addEventListener('input', () => {
+      clearTimeout(filterDebounce);
+      filterDebounce = setTimeout(reapplyFilters, 150);
+    });
+
+    autoscrollBtn.addEventListener('click', () => {
+      autoscroll = !autoscroll;
+      autoscrollBtn.classList.toggle('active', autoscroll);
+      if (autoscroll) logView.scrollTop = logView.scrollHeight;
+    });
+
+    // if the person scrolls up manually, stop fighting them by auto-scrolling
+    logView.addEventListener('wheel', () => {
+      if (!autoscroll) return;
+      const atBottom = logView.scrollHeight - logView.scrollTop - logView.clientHeight < 40;
+      if (!atBottom) {
+        autoscroll = false;
+        autoscrollBtn.classList.remove('active');
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      logView.innerHTML = '';
+      totalLines = 0;
+      lineCountEl.textContent = '0 lines';
+    });
+
+    // ---- initial bulk load ----
+    fetch('/api/logs?lines=300')
+      .then((res) => res.json())
+      .then((data) => {
+        logView.innerHTML = '';
+        if (data.success && data.lines.length) {
+          appendLines(data.lines);
+        } else {
+          logView.innerHTML = '<div class="empty-hint">No log entries yet.</div>';
+        }
+      })
+      .catch(() => {
+        logView.innerHTML = '<div class="empty-hint">Could not load the log file.</div>';
+      });
+
+    // ---- live tail over socket.io ----
+    const socket = io();
+
+    socket.on('connect', () => {
+      socket.emit('subscribe-logs');
+      statusBar.classList.remove('disconnected');
+      statusText.textContent = 'Live';
+    });
+
+    socket.on('disconnect', () => {
+      statusBar.classList.add('disconnected');
+      statusText.textContent = 'Disconnected';
+    });
+
+    socket.on('connect_error', () => {
+      window.location.href = '/login';
+    });
+
+    socket.on('log-lines', (lines) => appendLines(lines));
+  </script>
+</body>
+</html>

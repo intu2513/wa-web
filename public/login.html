@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>WA Notifier — Login</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; margin: 0; background: #0f172a;
+  }
+  .card {
+    background: #1e293b; padding: 2.5rem; border-radius: 12px;
+    width: 100%; max-width: 340px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  h1 { color: #f1f5f9; font-size: 1.25rem; margin: 0 0 1.5rem; text-align: center; }
+  label { color: #94a3b8; font-size: 0.85rem; display: block; margin-bottom: 0.35rem; }
+  input {
+    width: 100%; box-sizing: border-box; padding: 0.65rem 0.75rem; margin-bottom: 1rem;
+    border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f1f5f9; font-size: 0.95rem;
+  }
+  button {
+    width: 100%; padding: 0.7rem; border: none; border-radius: 8px;
+    background: #22c55e; color: #052e16; font-weight: 600; cursor: pointer; font-size: 0.95rem;
+  }
+  button:hover { background: #16a34a; }
+  .error {
+    color: #fca5a5; background: #450a0a; border: 1px solid #7f1d1d;
+    padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem;
+  }
+</style>
+</head>
+<body>
+  <form class="card" method="POST" action="/login">
+    <h1>WA Notifier Dashboard</h1>
+    <div id="error" class="error" style="display:none">Invalid username or password.</div>
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+  </form>
+  <script>
+    if (new URLSearchParams(location.search).get('error')) {
+      document.getElementById('error').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

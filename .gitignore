@@ -1,0 +1,4 @@
+.wwebjs_cache
+.env
+/node_modules
+config.json
