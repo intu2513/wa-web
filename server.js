@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 3009;
 const TIMEZONE = process.env.TIMEZONE || 'Etc/UTC';
 const LOG_PATH = process.env.LOG_PATH || path.join(__dirname, 'log');
-const LOG_FILE_PATH = path.join(LOG_PATH, 'wa-notifier.log');
+const LOG_FILE_PATH = path.join(LOG_PATH, 'wa-web.log');
 const LOG_MAX_SIZE = (process.env.LOG_MAX_SIZE || 5) * 1024 * 1024;
 const LOG_MAX_FILES = process.env.LOG_MAX_FILES || 3;
 const CONFIG_PATH = __dirname + '/config.json';
@@ -493,7 +493,7 @@ app.get('/api/logs', requireAuthApi, (req, res) => {
 // download the raw active log file (rotated/archived files stay on disk in LOG_PATH but
 // aren't served here — grab those directly from the server if you need older history)
 app.get('/api/logs/download', requireAuthApi, (req, res) => {
-    res.download(LOG_FILE_PATH, 'wa-notifier.log', (err) => {
+    res.download(LOG_FILE_PATH, 'wa-web.log', (err) => {
         if (err && !res.headersSent) {
             res.status(404).json({ success: false, messages: 'No log file yet.' });
         }

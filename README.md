@@ -46,7 +46,7 @@ PASSWORD=$2b$10$...        # bcrypt hash — generate with: npm run hash-passwor
 SESSION_SECRET=...          # generate with: openssl rand -hex 32
 PORT=3009
 TIMEZONE=Asia/Jakarta
-LOG_PATH=/var/log/wa-notifier   # or leave unset to default to ./log
+LOG_PATH=/var/log/wa-web   # or leave unset to default to ./log
 SECURE=true                     # only if serving over HTTPS (e.g. behind an Nginx reverse proxy)
 ```
 
@@ -87,16 +87,16 @@ pm2 start ecosystem.config.js
 ```
  
 **Two things in that config matter and shouldn't be changed:**
-- `instances: 1` / `exec_mode: 'fork'` — do **not** run this in pm2 cluster mode (`-i max` or similar). Each session already manages its own headless Chromium process internally, and the app has its own single-instance lock (`.wa-notifier.lock`) specifically to stop duplicate/orphaned WhatsApp sessions — a second pm2 worker would just fail to start against that lock.
+- `instances: 1` / `exec_mode: 'fork'` — do **not** run this in pm2 cluster mode (`-i max` or similar). Each session already manages its own headless Chromium process internally, and the app has its own single-instance lock (`.wa-web.lock`) specifically to stop duplicate/orphaned WhatsApp sessions — a second pm2 worker would just fail to start against that lock.
 - `watch: false` — the app continuously writes to `config.json`, `sessions/**`, and its log file as part of normal operation. A watcher restarting on those changes is exactly what caused the "unrecognized session folder" issue from earlier — leave watch off for this app.
 
 ### 3. Manage it
 ```bash
 pm2 status                 # check it's running
-pm2 logs wa-notifier        # pm2's own stdout/stderr capture (separate from the app's log file/dashboard)
-pm2 restart wa-notifier
-pm2 stop wa-notifier
-pm2 delete wa-notifier
+pm2 logs wa-web            # pm2's own stdout/stderr capture (separate from the app's log file/dashboard)
+pm2 restart wa-web
+pm2 stop wa-web
+pm2 delete wa-web
 ```
  
 ### 4. Start on boot (optional)
