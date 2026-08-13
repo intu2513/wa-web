@@ -252,13 +252,37 @@ function wait(ms) {
 function buildClient(sessionId) {
     return new Client({
         puppeteer: {
-            args: ['--no-sandbox', '--disable-setuid-sandbox']
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                // Chromium uses /dev/shm for shared memory by default, which on many VPS/container
+                // setups is capped much smaller (often 64MB) than a desktop machine. When it fills
+                // up the renderer process can crash outright — which is what "Attempted to use
+                // detached Frame" almost always actually is. This tells Chromium to use /tmp
+                // instead, which is a much more common source of headroom on a small server.
+                '--disable-dev-shm-usage',
+                '--disable-gpu',
+                '--disable-accelerated-2d-canvas',
+                '--no-first-run',
+                '--no-zygote',
+            ]
         },
         authStrategy: new LocalAuth({
             dataPath: SESSIONS_DATA_PATH,
             clientId: sessionId, // gives each session its own auth folder: sessions/session-<id>
         })
     });
+}
+
+// A "detached Frame"/"Session closed"/"Target closed" error means the underlying Chromium
+// page or the whole browser process died out from under the Client — usually a renderer
+// crash (see --disable-dev-shm-usage above), sometimes WhatsApp Web reloading itself. The
+// Client object doesn't reliably notice this on its own, so every call after it keeps
+// failing the same way until something restarts the session — this lets us detect it from
+// an error message and do that restart automatically instead of requiring a manual one.
+function isBrokenPageError(err) {
+    const msg = err && err.message ? err.message : String(err || '');
+    return /detached Frame|Session closed|Target closed|Protocol error|Execution context was destroyed/i.test(msg);
 }
 
 function serializeSessions() {
@@ -308,6 +332,15 @@ function attachEvents(entry) {
         };
         entry.isInit = false;
         broadcastSessions();
+
+        // catches an actual Chromium process crash/close as soon as it happens, rather than
+        // only finding out the next time someone tries to send a message through it
+        if (client.pupBrowser) {
+            client.pupBrowser.once('disconnected', () => {
+                logs('warn', `[${id}] Underlying Chromium browser process disconnected unexpectedly`);
+                restartSession(id, 'chromium browser process disconnected');
+            });
+        }
     });
 
     client.on('authenticated', () => {
@@ -720,6 +753,18 @@ app.post('/api/sessions/:id/send', async (req, res) => {
 
     } catch (error) {
         logs('error', `[${req.params.id}] Error sending message: ` + error);
+
+        if (isBrokenPageError(error)) {
+            // the underlying Chromium page/browser died — recover automatically so the
+            // NEXT request works without needing a manual restart
+            logs('warn', `[${req.params.id}] Detected a broken browser page, restarting session automatically`);
+            restartSession(req.params.id, 'recovering from broken page error on /send');
+            return res.status(503).json({
+                success: false,
+                messages: 'WhatsApp session hit an internal error and is automatically reconnecting. Please retry in a few seconds.',
+            });
+        }
+
         res.status(500).json({ success: false, messages: error.toString() });
     }
 });
@@ -752,6 +797,16 @@ app.post('/api/sessions/:id/info', async (req, res) => {
 
     } catch (error) {
         logs('error', `[${req.params.id}] Error checking info: ` + error);
+
+        if (isBrokenPageError(error)) {
+            logs('warn', `[${req.params.id}] Detected a broken browser page, restarting session automatically`);
+            restartSession(req.params.id, 'recovering from broken page error on /info');
+            return res.status(503).json({
+                success: false,
+                messages: 'WhatsApp session hit an internal error and is automatically reconnecting. Please retry in a few seconds.',
+            });
+        }
+
         res.json({ success: false, messages: 'Error checking info: ' + error });
     }
 });

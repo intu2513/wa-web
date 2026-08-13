@@ -1,6 +1,6 @@
 {
   "name": "wa-web",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Web GUI for WhatsApp web service using whatsapp-web.js with multi sessions",
   "main": "server.js",
   "scripts": {

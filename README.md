@@ -7,14 +7,14 @@ Node.js v18.0.0 or higher, is required.
 
 ### 1. Install Netscape Portable Runtime (NSPR) library
 ```bash
-sudo apt install -y \
+sudo apt install \
   libatk-bridge2.0-0 \
   libatk1.0-0 \
   libdrm-dev \
   libxdamage1 \
   libxrandr2 \
   libgbm-dev \
-  libasound2t64 \ // change to 'libasound2' for ubuntu 22 or below
+  libasound2t64 \           # change to 'libasound2' for ubuntu 22 or below
   libpango-1.0-0 \
   libcairo2 \
   libnss3 \
@@ -42,12 +42,12 @@ npm install
 ```bash
 # .env
 USERNAME=youradmin
-PASSWORD=$2b$10$...        # bcrypt hash — generate with: npm run hash-password -- 'your-password'
+PASSWORD=$2b$10$...         # bcrypt hash — generate with: npm run hash-password -- 'your-password'
 SESSION_SECRET=...          # generate with: openssl rand -hex 32
 PORT=3009
 TIMEZONE=Asia/Jakarta
-LOG_PATH=/var/log/wa-web   # or leave unset to default to ./log
-SECURE=true                     # only if serving over HTTPS (e.g. behind an Nginx reverse proxy)
+LOG_PATH=/var/log/wa-web    # or leave unset to default to ./log
+SECURE=true                 # only if serving over HTTPS (e.g. behind an Nginx reverse proxy)
 ```
 
 ### 6. Run the server
